@@ -40,7 +40,7 @@ class Renderer {
     }
 
     _loadTextures() {
-        const files = {
+        const terrainFiles = {
             water:       'water',
             plain_1:     'plain_1',
             plain_2:     'plain_2',
@@ -49,11 +49,19 @@ class Renderer {
             mountain:    'mountains',
             ore_deposit: 'field'
         };
-        for (const [key, file] of Object.entries(files)) {
+        for (const [key, file] of Object.entries(terrainFiles)) {
             const img = new Image();
             img.src = `textures/${file}.png`;
             img.onload = () => { this._minimapDirty = true; };
             this._textures[key] = img;
+        }
+        // Building textures — loaded from BUILDING_DEFS.texture field
+        for (const [type, def] of Object.entries(BUILDING_DEFS)) {
+            if (!def.texture) continue;
+            const img = new Image();
+            img.src = `textures/${def.texture}.png`;
+            img.onload = () => { this._minimapDirty = true; };
+            this._textures['bld_' + type] = img;
         }
     }
 
@@ -301,26 +309,35 @@ class Renderer {
         const def = BUILDING_DEFS[b.type];
         if (!def) return;
 
-        const m = Math.max(1, ts * 0.08);
-        ctx.fillStyle = def.color;
-        ctx.fillRect(px + m, py + m, ts - m * 2, ts - m * 2);
+        const m  = Math.max(1, ts * 0.08);
+        const bx = px + m, by = py + m;
+        const bw = ts - m * 2, bh = ts - m * 2;
 
-        // Health bar
-        const hp = b.durability / def.maxDurability;
-        ctx.fillStyle = hp > 0.5 ? '#27ae60' : hp > 0.25 ? '#e67e22' : '#e74c3c';
-        ctx.fillRect(px + m, py + ts - m - 3, (ts - m * 2) * hp, 3);
-
-        if (ts >= 10) {
-            ctx.fillStyle = 'rgba(255,255,255,0.9)';
-            const fs = Math.max(5, ts * 0.26);
-            ctx.font = `bold ${fs}px monospace`;
-            ctx.textAlign    = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(def.symbol.slice(0, 3), px + ts / 2, py + ts / 2);
+        // Draw texture or fall back to colored rect + symbol
+        const tex = this._textures['bld_' + b.type];
+        if (tex && tex.complete && tex.naturalWidth > 0) {
+            ctx.drawImage(tex, bx, by, bw, bh);
+        } else {
+            ctx.fillStyle = def.color;
+            ctx.fillRect(bx, by, bw, bh);
+            if (ts >= 10) {
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                const fs = Math.max(5, ts * 0.26);
+                ctx.font = `bold ${fs}px monospace`;
+                ctx.textAlign    = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(def.symbol.slice(0, 3), px + ts / 2, py + ts / 2);
+            }
         }
 
+        // Health bar (always shown at bottom edge)
+        const hp = b.durability / def.maxDurability;
+        ctx.fillStyle = hp > 0.5 ? '#27ae60' : hp > 0.25 ? '#e67e22' : '#e74c3c';
+        ctx.fillRect(bx, py + ts - m - 3, bw * hp, 3);
+
+        // Inactive: red overlay + ✕
         if (!b.active) {
-            ctx.fillStyle = 'rgba(200,0,0,0.35)';
+            ctx.fillStyle = 'rgba(200,0,0,0.40)';
             ctx.fillRect(px, py, ts, ts);
             if (ts >= 12) {
                 ctx.fillStyle = '#ff4444';

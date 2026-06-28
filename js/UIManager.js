@@ -2,17 +2,18 @@
 
 class UIManager {
     constructor() {
-        this.onNextTurn   = null;
-        this.onSave       = null;
-        this.onLoad       = null;
-        this.onStats      = null;
-        this.onBuildSel   = null;
+        this.onNextTurn    = null;
+        this.onSave        = null;
+        this.onLoad        = null;
+        this.onStats       = null;
+        this.onMarket      = null;
+        this.onBank        = null;
+        this.onBuild       = null;
+        this.onBuildSel    = null;
         this.onBuildCancel = null;
 
         this._log = [];
-        this._activeMobPanel = null;
 
-        this._buildPanel();
         this._bindButtons();
         this._initCollapse();
         this._initMobile();
@@ -27,12 +28,10 @@ class UIManager {
                 if (!body) return;
                 const now = body.classList.toggle('collapsed');
                 hdr.classList.toggle('is-collapsed', now);
-                // Persist
                 try { localStorage.setItem('panel_' + id, now ? '1' : '0'); } catch (_) {}
             });
-            // Restore
             try {
-                const id   = hdr.dataset.target;
+                const id    = hdr.dataset.target;
                 const saved = localStorage.getItem('panel_' + id);
                 if (saved === '1') {
                     document.getElementById(id)?.classList.add('collapsed');
@@ -44,112 +43,170 @@ class UIManager {
 
     // ── Mobile panel toggles ──────────────────────────────────────────────
     _initMobile() {
-        const panels = { res: 'left-panel', build: 'right-panel' };
         window._mobToggle = (which) => {
-            // Close all then open requested
             const lp = document.getElementById('left-panel');
-            const rp = document.getElementById('right-panel');
             const bm = document.getElementById('bottom');
-
             if (which === 'res') {
-                const wasOpen = lp.classList.contains('mob-open');
-                lp.classList.toggle('mob-open', !wasOpen);
-                rp.classList.remove('mob-open');
-                bm && bm.classList.remove('mob-open');
-            } else if (which === 'build') {
-                const wasOpen = rp.classList.contains('mob-open');
-                rp.classList.toggle('mob-open', !wasOpen);
-                lp.classList.remove('mob-open');
-                bm && bm.classList.remove('mob-open');
+                const was = lp.classList.contains('mob-open');
+                lp.classList.toggle('mob-open', !was);
+                bm?.classList.remove('mob-open');
             } else if (which === 'log') {
-                const wasOpen = bm && bm.classList.contains('mob-open');
-                if (bm) bm.classList.toggle('mob-open', !wasOpen);
+                const was = bm?.classList.contains('mob-open');
+                bm?.classList.toggle('mob-open', !was);
                 lp.classList.remove('mob-open');
-                rp.classList.remove('mob-open');
             } else if (which === 'next') {
-                this.onNextTurn && this.onNextTurn();
+                this.onNextTurn?.();
             }
         };
-
-        // Tap on map closes open mobile panels
         document.getElementById('map-wrap')?.addEventListener('click', () => {
             document.getElementById('left-panel')?.classList.remove('mob-open');
-            document.getElementById('right-panel')?.classList.remove('mob-open');
         });
     }
 
     // ── Buttons ───────────────────────────────────────────────────────────
     _bindButtons() {
-        this._el('btn-next-turn').onclick = () => this.onNextTurn && this.onNextTurn();
-        this._el('btn-save').onclick      = () => this.onSave && this.onSave();
-        this._el('btn-load').onclick      = () => this.onLoad && this.onLoad();
-        this._el('btn-stats').onclick     = () => this.onStats && this.onStats();
-        this._el('btn-cancel-build').onclick = () => this.cancelBuild();
-        this._el('modal-close').onclick   = () => this.closeModal();
-        this._el('modal-overlay').onclick = e => {
+        this._el('btn-next-turn').onclick  = () => this.onNextTurn?.();
+        this._el('btn-save').onclick       = () => this.onSave?.();
+        this._el('btn-load').onclick       = () => this.onLoad?.();
+        this._el('btn-stats').onclick      = () => this.onStats?.();
+        this._el('btn-market').onclick     = () => this.onMarket?.();
+        this._el('btn-bank').onclick       = () => this.onBank?.();
+        this._el('btn-build').onclick      = () => this.onBuild?.();
+        this._el('modal-close').onclick    = () => this.closeModal();
+        this._el('modal-overlay').onclick  = e => {
             if (e.target === this._el('modal-overlay')) this.closeModal();
         };
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') this.cancelBuild();
             if ((e.key === 'n' || e.key === 'N') && !e.target.closest('input,textarea,button'))
-                this.onNextTurn && this.onNextTurn();
+                this.onNextTurn?.();
         });
     }
 
-    // ── Building panel ────────────────────────────────────────────────────
-    _buildPanel() {
-        const panel = this._el('buildings-panel');
-        panel.innerHTML = '';
+    // ── Build modal ───────────────────────────────────────────────────────
+    showBuildModal(state) {
+        const res = state?.resources || {};
+        const TERRAIN = { plain: 'Равнина', forest: 'Лес', mountain: 'Горы', ore_deposit: 'Рудник' };
+        const ri = r => this._ri(r);
+
+        let cards = '';
         for (const [type, def] of Object.entries(BUILDING_DEFS)) {
-            const cost = Object.entries(def.cost).map(([r, v]) => `${v}${this._ri(r)}`).join(' ');
-            const div  = document.createElement('div');
-            div.className    = 'bld-btn';
-            div.dataset.type = type;
-            div.innerHTML    = `
-                <div class="bld-top">
-                    <span class="bld-sym" style="background:${def.color}">${def.symbol}</span>
-                    <span class="bld-name">${def.name}</span>
+            const canAfford = Object.entries(def.cost).every(([r, v]) =>
+                (r === 'money' ? (res.money || 0) : (res[r] || 0)) >= v);
+
+            const iconHtml = def.texture
+                ? `<img src="textures/${def.texture}.png" class="bld-sym-img" alt="${def.symbol}">`
+                : `<span class="bld-sym" style="background:${def.color};width:40px;height:40px;font-size:10px">${def.symbol}</span>`;
+
+            const costHtml = Object.entries(def.cost).map(([r, v]) => {
+                const have = r === 'money' ? (res.money || 0) : (res[r] || 0);
+                const cls  = have >= v ? '' : ' class="bld-card-miss"';
+                return `<span${cls}>${v}${ri(r)}</span>`;
+            }).join(' ');
+
+            const prodHtml = Object.entries(def.production || {})
+                .map(([r, v]) => `+${v}${ri(r)}/ход`).join(' ');
+            const consHtml = Object.entries(def.consumption || {})
+                .map(([r, v]) => `−${v}${ri(r)}/ход`).join(' ');
+            const storHtml = def.storageBonus
+                ? Object.entries(def.storageBonus).map(([r, v]) => `+${v}${ri(r)}`).join(' ')
+                : '';
+            const terrain  = def.allowedTerrain.map(t => TERRAIN[t] || t).join(', ');
+
+            cards += `<div class="bld-card${canAfford ? '' : ' bld-card-dim'}">
+                <div class="bld-card-head">
+                    ${iconHtml}
+                    <div class="bld-card-title">
+                        <b>${def.name}</b>
+                        <span class="bld-card-desc">${def.description}</span>
+                    </div>
                 </div>
-                <div class="bld-cost">${cost}</div>`;
-            div.title   = def.description;
-            div.onclick = () => this.selectBuild(type);
-            panel.appendChild(div);
+                <div class="bld-card-body">
+                    <div class="bld-card-row">
+                        <span class="bld-card-lbl">Стоимость</span>
+                        <span class="bld-card-val">${costHtml}</span>
+                    </div>
+                    ${prodHtml ? `<div class="bld-card-row">
+                        <span class="bld-card-lbl">Производит</span>
+                        <span class="bld-card-val bld-card-prod">${prodHtml}</span>
+                    </div>` : ''}
+                    ${consHtml ? `<div class="bld-card-row">
+                        <span class="bld-card-lbl">Потребляет</span>
+                        <span class="bld-card-val bld-card-cons">${consHtml}</span>
+                    </div>` : ''}
+                    ${def.workers > 0 ? `<div class="bld-card-row">
+                        <span class="bld-card-lbl">Рабочих</span>
+                        <span class="bld-card-val">${def.workers} чел</span>
+                    </div>` : ''}
+                    ${def.populationCapacity > 0 ? `<div class="bld-card-row">
+                        <span class="bld-card-lbl">Жильё</span>
+                        <span class="bld-card-val">${def.populationCapacity} жит</span>
+                    </div>` : ''}
+                    ${storHtml ? `<div class="bld-card-row">
+                        <span class="bld-card-lbl">Склад</span>
+                        <span class="bld-card-val">${storHtml}</span>
+                    </div>` : ''}
+                    <div class="bld-card-row">
+                        <span class="bld-card-lbl">Местность</span>
+                        <span class="bld-card-val" style="color:var(--dim)">${terrain}</span>
+                    </div>
+                    <div class="bld-card-row">
+                        <span class="bld-card-lbl">Прочность</span>
+                        <span class="bld-card-val" style="color:var(--dim)">${def.maxDurability} (−${def.wearPerTurn}/ход)</span>
+                    </div>
+                </div>
+                <button class="bld-card-btn" onclick="window._g.selectBuild('${type}')">🏗 Строить</button>
+            </div>`;
         }
+
+        this.showModal('🏗 Строительство', `<div class="bld-modal-grid">${cards}</div>`, false, { wide: true });
     }
 
     selectBuild(type) {
-        document.querySelectorAll('.bld-btn').forEach(b => b.classList.remove('active'));
-        document.querySelector(`.bld-btn[data-type="${type}"]`)?.classList.add('active');
         const def = BUILDING_DEFS[type];
-        this._el('build-info').style.display = 'block';
-        this._el('build-info-text').innerHTML =
-            `<b>${def.name}</b> — <small>${def.description}</small>`;
-        this.onBuildSel && this.onBuildSel(type);
+        this.closeModal();
+        const iconHtml = def.texture
+            ? `<img src="textures/${def.texture}.png" style="width:18px;height:18px;border-radius:3px;object-fit:cover;flex-shrink:0" alt="">`
+            : `<span class="bld-sym" style="background:${def.color};width:18px;height:18px;font-size:7px;flex-shrink:0">${def.symbol}</span>`;
+        const tile = this._el('topbar-tile');
+        tile.innerHTML = `<div class="build-mode-indicator">
+            ${iconHtml}
+            <span>Строительство: <b>${def.name}</b></span>
+            <span style="color:var(--dim);font-size:11px">— кликните на карту</span>
+            <button class="build-mode-cancel" onclick="window._closeBuild?.()">✕ Отмена</button>
+        </div>`;
+        tile.classList.add('visible');
+        this.onBuildSel?.(type);
     }
 
     cancelBuild() {
-        document.querySelectorAll('.bld-btn').forEach(b => b.classList.remove('active'));
-        this._el('build-info').style.display = 'none';
-        this.onBuildCancel && this.onBuildCancel();
+        const tile = this._el('topbar-tile');
+        if (tile) { tile.classList.remove('visible'); tile.innerHTML = ''; }
+        this.onBuildCancel?.();
     }
 
     // ── Resources ─────────────────────────────────────────────────────────
     updateResources(state) {
         const res = state.resources;
         const lim = state.resourceLimits;
+        const d   = state.resourceDeltas || {};
 
-        // Compute live housing & worker values (fallback if processTurn not yet run)
-        const housingCap = res.housingCapacity != null
-            ? res.housingCapacity
+        const housingCap = res.housingCapacity != null ? res.housingCapacity
             : state.buildings.filter(b => b.active)
                 .reduce((s, b) => s + (BUILDING_DEFS[b.type].populationCapacity || 0), 0);
-        const wTotal     = res.workersTotal     != null
-            ? res.workersTotal
+        const wTotal    = res.workersTotal    != null ? res.workersTotal
             : Math.floor(res.population * WORKER_RATIO);
-        const wEmployed  = res.workersEmployed  != null
-            ? res.workersEmployed
+        const wEmployed = res.workersEmployed != null ? res.workersEmployed
             : state.buildings.filter(b => b.active)
                 .reduce((s, b) => s + (BUILDING_DEFS[b.type].workers || 0), 0);
+
+        const delta = (key) => {
+            const v = d[key];
+            if (!v) return '';
+            const cls  = v > 0 ? 'pos' : 'neg';
+            const sign = v > 0 ? '+' : '';
+            return `<span class="res-delta ${cls}">${sign}${v}</span>`;
+        };
 
         const row = (icon, name, valHtml, barPct, barCls) => {
             const barHtml = barPct != null
@@ -165,14 +222,13 @@ class UIManager {
 
         let html = '';
 
-        // Money & energy (no bar)
-        html += row('💰', 'Деньги',  `${Math.floor(res.money || 0).toLocaleString('ru')}₽`, null);
-        html += row('⚡', 'Энергия', `${Math.floor(res.energy || 0)} кВт`, null);
+        html += row('💰', 'Деньги',
+            `${Math.floor(res.money || 0).toLocaleString('ru')}₽${delta('money')}`, null);
+        html += row('⚡', 'Энергия',
+            `${Math.floor(res.energy || 0)} кВт${delta('energy')}`, null);
+        html += row('👥', 'Население',
+            `${res.population} чел${delta('population')}`, null);
 
-        // Population (no bar)
-        html += row('👥', 'Население', `${res.population} чел`, null);
-
-        // Housing
         if (housingCap > 0) {
             const hPct = Math.min(100, (res.population / housingCap) * 100);
             const hCls = hPct > 90 ? 'r' : hPct > 70 ? 'y' : 'g';
@@ -182,7 +238,6 @@ class UIManager {
             html += row('🏠', 'Жильё', '<span class="res-dim">Нет данных</span>', null);
         }
 
-        // Workers
         const wFree = wTotal - wEmployed;
         const wPct  = wTotal > 0 ? Math.min(100, (wEmployed / wTotal) * 100) : 0;
         const wCls  = wPct > 95 ? 'r' : wPct > 75 ? 'y' : 'g';
@@ -191,24 +246,22 @@ class UIManager {
             `<span class="res-free ${wFree < 0 ? 'res-over' : ''}"> (св: ${Math.max(0, wFree)})</span>`,
             wPct, wCls);
 
-        // Food, wood, stone, metal, fuel
-        const matItems = [
+        for (const it of [
             { k:'food',  name:'Еда',     icon:'🌾' },
             { k:'wood',  name:'Дерево',  icon:'🌲' },
             { k:'stone', name:'Камень',  icon:'🪨' },
             { k:'metal', name:'Металл',  icon:'⚙'  },
             { k:'fuel',  name:'Топливо', icon:'🛢'  }
-        ];
-        for (const it of matItems) {
+        ]) {
             const val  = Math.floor(res[it.k] || 0);
-            const maxv = lim && lim[it.k];
+            const maxv = lim?.[it.k];
             if (maxv) {
                 const pct = Math.min(100, (val / maxv) * 100);
                 const cls = pct > 60 ? 'g' : pct > 25 ? 'y' : 'r';
                 html += row(it.icon, it.name,
-                    `${val.toLocaleString('ru')}<span class="res-max">/${maxv}</span>`, pct, cls);
+                    `${val.toLocaleString('ru')}<span class="res-max">/${maxv}</span>${delta(it.k)}`, pct, cls);
             } else {
-                html += row(it.icon, it.name, `${val.toLocaleString('ru')}`, null);
+                html += row(it.icon, it.name, `${val.toLocaleString('ru')}${delta(it.k)}`, null);
             }
         }
 
@@ -222,12 +275,12 @@ class UIManager {
         this._el('hud-money').textContent = `💰 ${Math.floor(state.resources.money).toLocaleString('ru')}₽`;
     }
 
+    // ── Tile info directly in topbar ──────────────────────────────────────
     updateTileInfo(tile, building) {
-        const bar   = this._el('tile-bar');
-        const inner = this._el('tile-bar-inner');
+        const wrap = this._el('topbar-tile');
         if (!tile) {
-            bar.classList.remove('visible');
-            inner.innerHTML = '';
+            wrap.classList.remove('visible');
+            wrap.innerHTML = '';
             return;
         }
         const tn = TILE_NAMES[tile.type] || tile.type;
@@ -249,8 +302,194 @@ class UIManager {
                 <button class="tbi-btn tbi-demo" onclick="window._g.demolish(${tile.x},${tile.y})">🗑 +${refund}₽</button>
             `;
         }
-        inner.innerHTML = html;
-        bar.classList.add('visible');
+        html += `<button class="tbi-close" onclick="window._closeTileBar()">✕</button>`;
+        wrap.innerHTML = html;
+        wrap.classList.add('visible');
+    }
+
+    // ── Market modal ──────────────────────────────────────────────────────
+    showMarket(state) {
+        const res  = state.resources;
+        const lim  = state.resourceLimits;
+        const auto = state.market?.auto || {};
+        const NAMES = {
+            wood:'🌲 Дерево', stone:'🪨 Камень',
+            metal:'⚙ Металл', fuel:'🛢 Топливо', food:'🌾 Еда'
+        };
+
+        let cards = '';
+        for (const [k, prices] of Object.entries(MARKET_PRICES)) {
+            const have = Math.floor(res[k] || 0);
+            const maxv = lim?.[k] || 999;
+            const ab   = auto[k]?.buy  || 0;
+            const as_  = auto[k]?.sell || 0;
+            cards += `
+            <div class="mkt-card">
+                <div class="mkt-card-head">
+                    <span class="mkt-res-name">${NAMES[k]}</span>
+                    <span class="mkt-have">${have} / ${maxv}</span>
+                </div>
+                <div class="mkt-card-body">
+                    <div class="mkt-group">
+                        <span class="mkt-lbl">Купить <b>${prices.buy}₽</b>/шт</span>
+                        <div class="mkt-row">
+                            <input class="mkt-inp" id="mkt-buy-${k}" type="number" value="10" min="1" max="9999">
+                            <button onclick="window._g.mktBuy('${k}')">Купить</button>
+                        </div>
+                    </div>
+                    <div class="mkt-group">
+                        <span class="mkt-lbl">Продать <b>${prices.sell}₽</b>/шт</span>
+                        <div class="mkt-row">
+                            <input class="mkt-inp" id="mkt-sell-${k}" type="number" value="10" min="1" max="9999">
+                            <button onclick="window._g.mktSell('${k}')">Продать</button>
+                        </div>
+                    </div>
+                    <div class="mkt-group mkt-auto-group">
+                        <span class="mkt-lbl">Авто / ход</span>
+                        <div class="mkt-row">
+                            <label class="mkt-auto-lbl">Купить
+                                <input class="mkt-inp mkt-auto-inp" id="mkt-abuy-${k}" type="number"
+                                    value="${ab}" min="0" max="9999"
+                                    oninput="window._g.updateMarketAuto('${k}','buy',this.value)">
+                            </label>
+                            <label class="mkt-auto-lbl">Продать
+                                <input class="mkt-inp mkt-auto-inp" id="mkt-asell-${k}" type="number"
+                                    value="${as_}" min="0" max="9999"
+                                    oninput="window._g.updateMarketAuto('${k}','sell',this.value)">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        this.showModal('🏪 Рынок', `
+            <div class="mkt-grid">${cards}</div>
+            <p style="margin-top:10px;font-size:11px;color:var(--dim)">
+                Авто-ордера сохраняются сразу и исполняются в начале каждого хода.
+            </p>
+        `);
+    }
+
+    // ── Bank modal ────────────────────────────────────────────────────────
+    showBank(state) {
+        const bank  = state.bank || { loans: [], deposits: [] };
+        const money = Math.floor(state.resources.money || 0);
+        const fmt   = n => n.toLocaleString('ru');
+
+        // ── Loan products
+        const loanRows = BANK_LOANS.map(p => {
+            const pay   = Math.ceil(p.amount * (1 + p.rate) / p.turns);
+            const total = pay * p.turns;
+            return `<div class="bank-row">
+                <div class="bank-row-info">
+                    <b>${p.name}</b>
+                    <span class="bank-detail">${fmt(p.amount)}₽ · ${p.turns} ходов · +${p.rate * 100}%</span>
+                    <span class="bank-sub">Выплата: ${pay}₽/ход, итого: ${fmt(total)}₽</span>
+                </div>
+                <button onclick="window._g.bankLoan('${p.id}')">Взять</button>
+            </div>`;
+        }).join('');
+
+        // ── Active loans
+        let activeLoans = '';
+        if (bank.loans.length) {
+            activeLoans = '<div class="bank-active-hdr">Активные кредиты</div>';
+            for (const l of bank.loans) {
+                const left = fmt(l.payPerTurn * l.turnsLeft);
+                activeLoans += `<div class="bank-active-row">
+                    <span>• ${l.name} — осталось ${l.turnsLeft} ходов</span>
+                    <span class="res-delta neg">−${l.payPerTurn}₽/ход (долг ${left}₽)</span>
+                </div>`;
+            }
+        }
+
+        // ── Deposit products
+        const depRows = BANK_DEPOSITS.map(p => {
+            const ex = Math.floor(p.minAmount * (1 + p.rate));
+            return `<div class="bank-row">
+                <div class="bank-row-info">
+                    <b>${p.name}</b>
+                    <span class="bank-detail">${p.turns} ходов · +${p.rate * 100}%</span>
+                    <span class="bank-sub">Пример: ${fmt(p.minAmount)}₽ → ${fmt(ex)}₽</span>
+                </div>
+                <div class="bank-inp-wrap">
+                    <input type="number" class="bank-inp" id="dep-inp-${p.id}"
+                        min="${p.minAmount}" max="${money}" value="${p.minAmount}"
+                        placeholder="Сумма">
+                    <button onclick="window._g.bankDeposit('${p.id}')">Открыть</button>
+                </div>
+            </div>`;
+        }).join('');
+
+        // ── Active deposits
+        let activeDeps = '';
+        if (bank.deposits.length) {
+            activeDeps = '<div class="bank-active-hdr">Активные депозиты</div>';
+            for (const d of bank.deposits) {
+                const profit = d.returnAmount - d.invested;
+                activeDeps += `<div class="bank-active-row">
+                    <span>• ${d.name} — ${fmt(d.invested)}₽ → ${fmt(d.returnAmount)}₽</span>
+                    <span class="res-delta pos">+${fmt(profit)}₽, осталось ${d.turnsLeft} ходов</span>
+                </div>`;
+            }
+        }
+
+        this.showModal('🏦 Банк', `
+            <div class="bank-balance">Средства на балансе: <b>${fmt(money)}₽</b></div>
+            <div class="bank-section">
+                <div class="bank-section-title">💳 Кредиты</div>
+                ${loanRows}
+                ${activeLoans}
+            </div>
+            <div class="bank-section">
+                <div class="bank-section-title">💰 Депозиты</div>
+                ${depRows}
+                ${activeDeps}
+            </div>
+        `);
+    }
+
+    // ── Stats modal ───────────────────────────────────────────────────────
+    showStats(state) {
+        const res    = state.resources;
+        const lim    = state.resourceLimits;
+        const d      = state.resourceDeltas || {};
+        const active = state.buildings.filter(b => b.active).length;
+        const broken = state.buildings.length - active;
+        const wTotal    = Math.floor(res.population * WORKER_RATIO);
+        const wEmployed = state.buildings.filter(b => b.active)
+            .reduce((s, b) => s + (BUILDING_DEFS[b.type].workers || 0), 0);
+        const housingCap = res.housingCapacity || 0;
+
+        const dCell = (key, unit = '') => {
+            const v = d[key];
+            if (!v) return '<td>—</td>';
+            const cls  = v > 0 ? 'color:var(--ok)' : 'color:var(--danger)';
+            const sign = v > 0 ? '+' : '';
+            return `<td style="${cls};font-weight:600">${sign}${v}${unit}</td>`;
+        };
+
+        this.showModal('📊 Статистика колонии', `
+            <table class="stat-tbl">
+                <thead><tr><th>Показатель</th><th>Значение</th><th>За ход</th></tr></thead>
+                <tbody>
+                    <tr><td>Ход</td><td>${state.turn}</td><td>—</td></tr>
+                    <tr><td>Год / Месяц</td><td>${state.year} / ${MONTHS[(state.month - 1) % 12]}</td><td>—</td></tr>
+                    <tr><td>Население</td><td>${res.population}${housingCap ? ' / ' + housingCap : ''}</td>${dCell('population', ' чел')}</tr>
+                    <tr><td>Рабочие</td><td>${wEmployed} / ${wTotal}</td><td>—</td></tr>
+                    <tr><td>Деньги</td><td>${Math.floor(res.money).toLocaleString('ru')}₽</td>${dCell('money', '₽')}</tr>
+                    <tr><td>Еда</td><td>${Math.floor(res.food || 0)} / ${lim.food || 200}</td>${dCell('food')}</tr>
+                    <tr><td>Дерево</td><td>${res.wood} / ${lim.wood}</td>${dCell('wood')}</tr>
+                    <tr><td>Камень</td><td>${res.stone} / ${lim.stone}</td>${dCell('stone')}</tr>
+                    <tr><td>Металл</td><td>${res.metal} / ${lim.metal}</td>${dCell('metal')}</tr>
+                    <tr><td>Топливо</td><td>${res.fuel} / ${lim.fuel}</td>${dCell('fuel')}</tr>
+                    <tr><td>Энергия</td><td>${res.energy || 0} кВт</td>${dCell('energy', ' кВт')}</tr>
+                    <tr><td>Зданий</td><td>${state.buildings.length} (раб: ${active}, сломано: ${broken})</td><td>—</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top:10px;font-size:11px;color:#888">До победы: ${Math.max(0, 10000 - res.population)} жит.</p>
+        `);
     }
 
     // ── Event log ─────────────────────────────────────────────────────────
@@ -269,7 +508,7 @@ class UIManager {
         ).join('');
     }
 
-    // ── Toast (#4) ────────────────────────────────────────────────────────
+    // ── Toast ─────────────────────────────────────────────────────────────
     showToast(text, type = 'info', duration = 3200) {
         const container = this._el('toast-container');
         if (!container) return;
@@ -277,7 +516,6 @@ class UIManager {
         toast.className   = `toast toast-${type}`;
         toast.textContent = text;
         container.appendChild(toast);
-        // Two-frame trick to trigger CSS transition
         toast.offsetHeight;
         toast.classList.add('show');
         setTimeout(() => {
@@ -287,44 +525,17 @@ class UIManager {
     }
 
     // ── Modal ─────────────────────────────────────────────────────────────
-    showModal(title, body, hideClose = false) {
+    showModal(title, body, hideClose = false, opts = {}) {
         this._el('modal-title').innerHTML    = title;
         this._el('modal-body').innerHTML     = body;
         this._el('modal-close').style.display = hideClose ? 'none' : '';
+        this._el('modal-box').className      = opts.wide ? 'modal-wide' : '';
         this._el('modal-overlay').style.display = 'flex';
     }
 
     closeModal() {
         this._el('modal-overlay').style.display = 'none';
         this._el('modal-close').style.display   = '';
-    }
-
-    showStats(state, popCap) {
-        const res    = state.resources;
-        const lim    = state.resourceLimits;
-        const active = state.buildings.filter(b => b.active).length;
-        const broken = state.buildings.length - active;
-        const wTotal    = Math.floor(res.population * WORKER_RATIO);
-        const wEmployed = state.buildings.filter(b => b.active)
-            .reduce((s, b) => s + (BUILDING_DEFS[b.type].workers || 0), 0);
-        const housingCap = res.housingCapacity || 0;
-        this.showModal('📊 Статистика колонии', `
-            <table class="stat-tbl">
-                <tr><td>Ход</td><td>${state.turn}</td></tr>
-                <tr><td>Год / Месяц</td><td>${state.year} / ${MONTHS[(state.month - 1) % 12]}</td></tr>
-                <tr><td>Население</td><td>${res.population}${housingCap ? ' / ' + housingCap + ' жилья' : ''}</td></tr>
-                <tr><td>Рабочие</td><td>${wEmployed} занято / ${wTotal} всего</td></tr>
-                <tr><td>Деньги</td><td>${Math.floor(res.money).toLocaleString('ru')}₽</td></tr>
-                <tr><td>Еда</td><td>${Math.floor(res.food || 0)} / ${lim.food || 200}</td></tr>
-                <tr><td>Дерево</td><td>${res.wood} / ${lim.wood}</td></tr>
-                <tr><td>Камень</td><td>${res.stone} / ${lim.stone}</td></tr>
-                <tr><td>Металл</td><td>${res.metal} / ${lim.metal}</td></tr>
-                <tr><td>Топливо</td><td>${res.fuel} / ${lim.fuel}</td></tr>
-                <tr><td>Энергия</td><td>${res.energy || 0} кВт</td></tr>
-                <tr><td>Зданий</td><td>${state.buildings.length} (раб.: ${active}, сломано: ${broken})</td></tr>
-            </table>
-            <p style="margin-top:10px;font-size:11px;color:#888">До победы: ${Math.max(0, 10000 - res.population)} жит.</p>
-        `);
     }
 
     showGameOver(reason) {
@@ -344,5 +555,8 @@ class UIManager {
     }
 
     _el(id) { return document.getElementById(id); }
-    _ri(r)  { return { money:'₽', wood:'🌲', stone:'🪨', metal:'⚙', fuel:'🛢', energy:'⚡', food:'🌾' }[r] || r; }
+    _ri(r)  {
+        return { money:'₽', wood:'🌲', stone:'🪨', metal:'⚙',
+                 fuel:'🛢', energy:'⚡', food:'🌾' }[r] || r;
+    }
 }

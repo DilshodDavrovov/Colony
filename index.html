@@ -14,25 +14,24 @@
         <span id="game-title">🏝 Колония</span>
         <span id="hud-date" class="hud-item">Год 1 · Январь · Ход 0</span>
         <span id="hud-pop"   class="hud-item hud-accent">👥 50</span>
-        <span id="hud-money" class="hud-item hud-accent">💰 10 000₽</span>
+        <span id="hud-money" class="hud-item hud-accent">💰 8 000₽</span>
         <div class="topbar-right">
+            <button id="btn-build"     class="tb-btn">🏗 Строить</button>
+            <button id="btn-market"    class="tb-btn hide-mobile">🏪</button>
+            <button id="btn-bank"      class="tb-btn hide-mobile">🏦</button>
             <button id="btn-stats"     class="tb-btn hide-mobile">📊</button>
             <button id="btn-save"      class="tb-btn hide-mobile">💾</button>
             <button id="btn-load"      class="tb-btn hide-mobile">📂</button>
             <button id="btn-next-turn" class="tb-btn primary">▶ Ход <span class="kbd">N</span></button>
         </div>
-    </div>
-
-    <!-- ── Tile info bar (shown when tile selected) ── -->
-    <div id="tile-bar">
-        <div id="tile-bar-inner"></div>
-        <button id="tile-bar-close" onclick="window._closeTileBar && window._closeTileBar()">✕</button>
+        <!-- Tile info row — shown when a tile is selected -->
+        <div id="topbar-tile"></div>
     </div>
 
     <!-- ── Main ── -->
     <div id="main">
 
-        <!-- Left: resources + minimap (#5 collapsible) -->
+        <!-- Left: resources + minimap -->
         <div id="left-panel">
 
             <div class="pnl-hdr" data-target="res-content">
@@ -60,27 +59,9 @@
             <canvas id="map-canvas"></canvas>
         </div>
 
-        <!-- Right: build panel (#5 collapsible) -->
-        <div id="right-panel">
-
-            <div class="pnl-hdr" data-target="build-content">
-                <span>🏗 Строительство</span>
-                <span class="chevron">▾</span>
-            </div>
-            <div id="build-content" class="pnl-body">
-
-                <div id="build-info" style="display:none">
-                    <div id="build-info-text"></div>
-                    <button id="btn-cancel-build">✕ Отмена [Esc]</button>
-                </div>
-
-                <div id="buildings-panel"></div>
-
-            </div>
-        </div>
     </div>
 
-    <!-- ── Bottom: event log (#5 collapsible) ── -->
+    <!-- ── Bottom: event log ── -->
     <div id="bottom">
         <div class="pnl-hdr" data-target="log-content">
             <span>📜 Журнал событий</span>
@@ -91,18 +72,20 @@
         </div>
     </div>
 
-    <!-- ── Mobile bottom nav (#6) ── -->
+    <!-- ── Mobile bottom nav ── -->
     <nav id="mob-nav">
         <button class="mob-btn" onclick="_mobToggle('res')">📊<br><small>Ресурсы</small></button>
-        <button class="mob-btn" onclick="_mobToggle('build')">🏗<br><small>Строить</small></button>
+        <button class="mob-btn" onclick="window.game?.ui?.onBuild?.()">🏗<br><small>Строить</small></button>
         <button class="mob-btn primary" onclick="_mobToggle('next')">▶<br><small>Ход</small></button>
         <button class="mob-btn" onclick="_mobToggle('log')">📜<br><small>Журнал</small></button>
-        <button class="mob-btn" onclick="window.game?.ui?.onStats && window.game.ui.onStats()">📊<br><small>Стат.</small></button>
+        <button class="mob-btn" onclick="window.game?.ui?.onStats?.()">📈<br><small>Стат.</small></button>
+        <button class="mob-btn" onclick="window.game?.ui?.onMarket?.()">🏪<br><small>Рынок</small></button>
+        <button class="mob-btn" onclick="window.game?.ui?.onBank?.()">🏦<br><small>Банк</small></button>
     </nav>
 
 </div>
 
-<!-- ── Toast container (#4) ── -->
+<!-- ── Toast container ── -->
 <div id="toast-container"></div>
 
 <!-- ── Modal ── -->
@@ -114,7 +97,8 @@
     </div>
 </div>
 
-<!-- Scripts (order matters) -->
+<!-- Scripts (order matters: balance before constants, both before game logic) -->
+<script src="js/balance.js"></script>
 <script src="js/constants.js"></script>
 <script src="js/MapGenerator.js"></script>
 <script src="js/Renderer.js"></script>
