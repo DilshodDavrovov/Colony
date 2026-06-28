@@ -17,15 +17,13 @@
         <span id="hud-money" class="hud-item hud-accent">💰 8 000₽</span>
         <div class="topbar-right">
             <button id="btn-build"     class="tb-btn">🏗 Строить</button>
-            <button id="btn-market"    class="tb-btn hide-mobile">🏪</button>
-            <button id="btn-bank"      class="tb-btn hide-mobile">🏦</button>
-            <button id="btn-stats"     class="tb-btn hide-mobile">📊</button>
-            <button id="btn-save"      class="tb-btn hide-mobile">💾</button>
-            <button id="btn-load"      class="tb-btn hide-mobile">📂</button>
+            <button id="btn-market"    class="tb-btn hide-mobile">🏪 Рынок</button>
+            <button id="btn-bank"      class="tb-btn hide-mobile">🏦 Банк</button>
+            <button id="btn-stats"     class="tb-btn hide-mobile">📊 Статистика</button>
+            <button id="btn-save"      class="tb-btn hide-mobile">💾 Сохранить</button>
+            <button id="btn-load"      class="tb-btn hide-mobile">📂 Открыть</button>
             <button id="btn-next-turn" class="tb-btn primary">▶ Ход <span class="kbd">N</span></button>
         </div>
-        <!-- Tile info row — shown when a tile is selected -->
-        <div id="topbar-tile"></div>
     </div>
 
     <!-- ── Main ── -->
@@ -56,6 +54,8 @@
 
         <!-- Center: game map -->
         <div id="map-wrap">
+            <!-- Build mode floating indicator -->
+            <div id="build-indicator"></div>
             <canvas id="map-canvas"></canvas>
         </div>
 
@@ -91,9 +91,11 @@
 <!-- ── Modal ── -->
 <div id="modal-overlay">
     <div id="modal-box">
-        <div id="modal-title"></div>
+        <div id="modal-header">
+            <div id="modal-title"></div>
+            <button id="modal-close">✕</button>
+        </div>
         <div id="modal-body"></div>
-        <button id="modal-close">Закрыть</button>
     </div>
 </div>
 

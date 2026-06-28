@@ -95,7 +95,7 @@ class MapGenerator {
                     type = 'mountain';
                 }
 
-                tiles[y][x] = { x, y, type, building: null, road: false,
+                tiles[y][x] = { x, y, type, building: null,
                     pv: type === 'plain' ? (this._rng() * 3 | 0) + 1 : 0 };
             }
         }
@@ -105,6 +105,12 @@ class MapGenerator {
                 if (tiles[y][x].type === 'mountain' && this._rng() < 0.14)
                     tiles[y][x].type = 'ore_deposit';
 
+        // Scatter rare oil fields on plains
+        for (let y = 0; y < H; y++)
+            for (let x = 0; x < W; x++)
+                if (tiles[y][x].type === 'plain' && this._rng() < 0.003)
+                    tiles[y][x].type = 'oil_field';
+
         this._ensureResources(tiles);
         return tiles;
     }
@@ -112,7 +118,7 @@ class MapGenerator {
     // Guarantee minimum counts of each resource type so every game is playable
     _ensureResources(tiles) {
         const W = this.width, H = this.height;
-        const buckets = { plain: [], forest: [], mountain: [], ore_deposit: [] };
+        const buckets = { plain: [], forest: [], mountain: [], ore_deposit: [], oil_field: [] };
 
         for (let y = 0; y < H; y++)
             for (let x = 0; x < W; x++) {
@@ -124,14 +130,12 @@ class MapGenerator {
             const deficit = need - buckets[to].length;
             if (deficit <= 0) return;
             const src = buckets[from].slice();
-            // Shuffle so placements aren't always at the start of the array
             for (let i = src.length - 1; i > 0; i--) {
                 const j = Math.floor(this._rng() * (i + 1));
                 [src[i], src[j]] = [src[j], src[i]];
             }
             for (let i = 0; i < Math.min(deficit, src.length); i++) {
                 const t = src[i];
-                // Remove from old bucket
                 const oi = buckets[t.type].indexOf(t);
                 if (oi !== -1) buckets[t.type].splice(oi, 1);
                 t.type = to;
@@ -139,10 +143,10 @@ class MapGenerator {
             }
         };
 
-        // Minimum coverage targets (adjust for map size)
-        ensure(100, 'plain', 'forest');       // ≥ 100 forest tiles
-        ensure(80,  'plain', 'mountain');     // ≥ 80 mountain tiles  (plain is most abundant)
-        ensure(20,  'mountain', 'ore_deposit'); // ≥ 20 ore deposits in mountains
+        ensure(100, 'plain', 'forest');
+        ensure(80,  'plain', 'mountain');
+        ensure(20,  'mountain', 'ore_deposit');
+        ensure(5,   'plain', 'oil_field');     // ≥ 5 нефтяных месторождений
     }
 
     findStart(tiles) {

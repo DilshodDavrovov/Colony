@@ -12,22 +12,23 @@ class BuildingSystem {
         if (tile.type === 'water') return err('Нельзя строить на воде');
         if (tile.building)        return err('Участок уже занят');
 
-        // Terrain restriction (hard) for mine
-        if (type === 'mine') {
-            if (tile.type !== 'ore_deposit' && tile.type !== 'mountain')
-                return err('Шахта — только в горах или на месторождении');
+        // Terrain restriction from allowedTerrain
+        const allowed = def.allowedTerrain;
+        if (allowed && allowed.length > 0 && !allowed.includes(tile.type)) {
+            const names = allowed.map(t => TILE_NAMES[t] || t).join(', ');
+            return err(`${def.name} — только на: ${names}`);
         }
 
-        // Admin first
+        // Admin checks
         if (type !== 'administration') {
-            const hasAdmin = state.buildings.some(b => b.type === 'administration' && b.active);
-            if (!hasAdmin) return err('Сначала постройте Администрацию');
-        } else {
-            if (state.buildings.some(b => b.type === 'administration'))
-                return err('Администрация уже построена');
+            const admins = state.buildings.filter(b => b.type === 'administration' && b.active);
+            if (admins.length === 0) return err('Сначала постройте Администрацию');
+            const inRange = admins.some(a => Math.hypot(x - a.x, y - a.y) <= ADMIN_RANGE);
+            if (!inRange)
+                return err(`Слишком далеко от Администрации (радиус ${ADMIN_RANGE} ячеек). Постройте ещё одну Администрацию.`);
         }
 
-        // Worker availability (skip for houses, roads, admin)
+        // Worker availability (skip for houses and admin)
         if (def.workers > 0 && type !== 'administration') {
             const wTotal    = Math.floor(state.resources.population * WORKER_RATIO);
             const wEmployed = state.buildings
@@ -66,7 +67,6 @@ class BuildingSystem {
 
         state.buildings.push(building);
         state.map.tiles[y][x].building = building.id;
-        if (type === 'road') state.map.tiles[y][x].road = true;
 
         // House: immediately attract 3–4 new residents
         let newResidents = 0;
@@ -89,7 +89,6 @@ class BuildingSystem {
         state.resources.money += refund;
         state.buildings.splice(idx, 1);
         tile.building = null;
-        tile.road     = false;
         return { success: true, refund };
     }
 

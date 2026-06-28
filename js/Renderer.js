@@ -9,8 +9,8 @@ class Renderer {
 
         this.tileSize  = TILE_SIZE;
         this.zoom      = 1.5;
-        this.minZoom   = 0.4;
-        this.maxZoom   = 4;
+        this.minZoom   = 0.3;
+        this.maxZoom   = 10;
         this.offsetX   = 0;
         this.offsetY   = 0;
 
@@ -47,7 +47,8 @@ class Renderer {
             plain_3:     'plain_3',
             forest:      'forest',
             mountain:    'mountains',
-            ore_deposit: 'field'
+            ore_deposit: 'field',
+            oil_field:   'oil_field'
         };
         for (const [key, file] of Object.entries(terrainFiles)) {
             const img = new Image();
@@ -277,12 +278,6 @@ class Renderer {
                     ctx.strokeRect(px, py, ts, ts);
                 }
 
-                if (tile.road && !tile.building) {
-                    const rw = ts * 0.42;
-                    ctx.fillStyle = 'rgba(120,120,120,0.8)';
-                    ctx.fillRect(px + (ts - rw) / 2, py + (ts - rw) / 2, rw, rw);
-                }
-
                 if (tile.building) {
                     this._drawBuilding(ctx, tile.building, px, py, ts, state);
                 }
@@ -300,6 +295,36 @@ class Renderer {
             }
         }
 
+        // Build mode: dim tiles outside admin range
+        if (this.buildMode) {
+            const admins = state.buildings.filter(b => b.type === 'administration' && b.active);
+            if (admins.length > 0) {
+                ctx.fillStyle = 'rgba(0,0,0,0.52)';
+                for (let ty = y0; ty < y1; ty++) {
+                    for (let tx = x0; tx < x1; tx++) {
+                        const inRange = admins.some(a => Math.hypot(tx - a.x, ty - a.y) <= ADMIN_RANGE);
+                        if (!inRange) {
+                            ctx.fillRect(tx * ts + this.offsetX, ty * ts + this.offsetY, ts, ts);
+                        }
+                    }
+                }
+            }
+            // Draw admin range circles (border only)
+            ctx.strokeStyle = 'rgba(88,166,255,0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            for (const a of admins) {
+                ctx.beginPath();
+                ctx.arc(
+                    a.x * ts + ts / 2 + this.offsetX,
+                    a.y * ts + ts / 2 + this.offsetY,
+                    (ADMIN_RANGE + 0.5) * ts, 0, Math.PI * 2
+                );
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+
         this._renderMinimap(state);
     }
 
@@ -309,17 +334,13 @@ class Renderer {
         const def = BUILDING_DEFS[b.type];
         if (!def) return;
 
-        const m  = Math.max(1, ts * 0.08);
-        const bx = px + m, by = py + m;
-        const bw = ts - m * 2, bh = ts - m * 2;
-
-        // Draw texture or fall back to colored rect + symbol
+        // Draw texture at full tile size (same as terrain)
         const tex = this._textures['bld_' + b.type];
         if (tex && tex.complete && tex.naturalWidth > 0) {
-            ctx.drawImage(tex, bx, by, bw, bh);
+            ctx.drawImage(tex, px, py, ts, ts);
         } else {
             ctx.fillStyle = def.color;
-            ctx.fillRect(bx, by, bw, bh);
+            ctx.fillRect(px, py, ts, ts);
             if (ts >= 10) {
                 ctx.fillStyle = 'rgba(255,255,255,0.9)';
                 const fs = Math.max(5, ts * 0.26);
@@ -330,10 +351,10 @@ class Renderer {
             }
         }
 
-        // Health bar (always shown at bottom edge)
+        // Health bar at bottom of tile
         const hp = b.durability / def.maxDurability;
         ctx.fillStyle = hp > 0.5 ? '#27ae60' : hp > 0.25 ? '#e67e22' : '#e74c3c';
-        ctx.fillRect(bx, py + ts - m - 3, bw * hp, 3);
+        ctx.fillRect(px, py + ts - 3, ts * hp, 3);
 
         // Inactive: red overlay + ✕
         if (!b.active) {

@@ -17,13 +17,9 @@ window.addEventListener('DOMContentLoaded', () => {
     function fullRefresh() {
         const s = engine.state;
         if (!s) return;
-        engine.refreshDeltas(); // analytical: buildings + market → per-turn deltas
+        engine.refreshDeltas();
         ui.updateResources(s);
         ui.updateTopBar(s);
-        if (renderer.selected) {
-            const info = engine.tileInfo(renderer.selected.x, renderer.selected.y);
-            if (info) ui.updateTileInfo(info.tile, info.building);
-        }
         renderer.invalidateMinimap();
     }
 
@@ -35,6 +31,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 ? { type: 'success', text: `Ремонт: -${r.cost}₽` }
                 : { type: 'danger',  text: r.reason }
             ));
+            if (r.success) ui.closeModal();
             fullRefresh();
         },
         demolish(x, y) {
@@ -43,7 +40,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 ? { type: 'info',   text: `Здание снесено. Возврат +${r.refund}₽` }
                 : { type: 'danger', text: r.reason }
             ));
-            if (r.success) { renderer.selected = null; ui.updateTileInfo(null, null); }
+            if (r.success) { renderer.selected = null; ui.closeModal(); }
             fullRefresh();
         },
         mktBuy(res) {
@@ -184,10 +181,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
     window.game = { ui };
     window.UI   = ui;
-    window._closeTileBar = () => {
-        renderer.selected = null;
-        ui.updateTileInfo(null, null);
-    };
     window._closeBuild = () => {
         renderer.cancelBuild();
         ui.cancelBuild();

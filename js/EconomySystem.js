@@ -224,16 +224,18 @@ class EconomySystem {
         const res    = state.resources;
         const deltas = { money: 0, wood: 0, stone: 0, metal: 0, fuel: 0, food: 0 };
 
-        // Worker efficiency (mirrors processTurn logic)
+        // Worker efficiency — count all non-broken buildings (durability > 0),
+        // because processTurn re-enables them in step 1 before computing workers.
         const wTotal    = Math.floor(res.population * WORKER_RATIO);
-        const wEmployed = state.buildings.filter(b => b.active)
+        const wEmployed = state.buildings
+            .filter(b => b.durability > 0)
             .reduce((s, b) => s + (BUILDING_DEFS[b.type].workers || 0), 0);
         const workerEff = (wTotal > 0 && wEmployed > 0) ? Math.min(1, wTotal / wEmployed) : 1;
 
-        // Energy balance
+        // Energy balance — from all non-broken buildings
         let energySupply = 0, energyDemand = 0;
         for (const b of state.buildings) {
-            if (!b.active) continue;
+            if (b.durability <= 0) continue;
             const def = BUILDING_DEFS[b.type];
             energySupply += def.production.energy || 0;
             energyDemand += def.consumption.energy || 0;
@@ -243,17 +245,23 @@ class EconomySystem {
         // Logistics bonus
         let logBonus = 0;
         for (const b of state.buildings)
-            if (b.active && BUILDING_DEFS[b.type].logisticsBonus)
+            if (b.durability > 0 && BUILDING_DEFS[b.type].logisticsBonus)
                 logBonus += BUILDING_DEFS[b.type].logisticsBonus;
         logBonus = Math.min(0.5, logBonus);
 
+        // Simulate available fuel (after fuel-consuming buildings run)
+        let simFuel = Math.floor(res.fuel || 0);
+
         // Building production / fuel consumption
         for (const b of state.buildings) {
-            if (!b.active) continue;
+            if (b.durability <= 0) continue;  // skip broken buildings only
             const def = BUILDING_DEFS[b.type];
 
-            if (def.consumption.fuel)
+            if (def.consumption.fuel) {
+                if (simFuel < def.consumption.fuel) continue;  // would stop for no fuel
+                simFuel -= def.consumption.fuel;
                 deltas.fuel -= def.consumption.fuel;
+            }
 
             for (const [k, baseAmt] of Object.entries(def.production)) {
                 if (k === 'energy') continue;
@@ -280,19 +288,24 @@ class EconomySystem {
             }
         }
 
-        // Market auto-orders — use full order amount for the delta preview
-        // (shows intended effect per turn, not limited by current stock snapshot)
+        // Market auto-orders — use actual amounts (mirrors _processMarket logic)
         if (state.market?.auto) {
             for (const [k, orders] of Object.entries(state.market.auto)) {
                 const prices = MARKET_PRICES[k];
                 if (!prices) continue;
+                const have = Math.floor(state.resources[k] || 0);
+                const lim  = state.resourceLimits?.[k] || Infinity;
                 if (orders.sell > 0) {
-                    deltas[k]    = (deltas[k] || 0) - orders.sell;
-                    deltas.money += orders.sell * prices.sell;
+                    const sell = Math.min(orders.sell, have);
+                    deltas[k]    = (deltas[k] || 0) - sell;
+                    deltas.money += sell * prices.sell;
                 }
                 if (orders.buy > 0) {
-                    deltas[k]    = (deltas[k] || 0) + orders.buy;
-                    deltas.money -= orders.buy * prices.buy;
+                    const canAfford = prices.buy > 0 ? Math.floor((res.money || 0) / prices.buy) : 0;
+                    const space     = Math.max(0, lim - have);
+                    const buy       = Math.min(orders.buy, canAfford, space);
+                    deltas[k]    = (deltas[k] || 0) + buy;
+                    deltas.money -= buy * prices.buy;
                 }
             }
         }

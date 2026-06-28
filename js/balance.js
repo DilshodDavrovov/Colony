@@ -62,7 +62,7 @@ const BUILDING_DEFS = {
     administration: {
         name: 'Администрация', symbol: 'ADM', color: '#2e86c1', texture: 'administration',
         cost: { money: 2000, wood: 20, stone: 40 },
-        production: {}, consumption: { energy: 8 },
+        production: {}, consumption: {},
         workers: 3, populationCapacity: 60, maxDurability: 100,
         wearPerTurn: 0.4, allowedTerrain: ['plain'],
         description: 'Обязательна. Обеспечивает жильё на 60 чел. Без неё ничего не построить.'
@@ -102,10 +102,10 @@ const BUILDING_DEFS = {
     mine: {
         name: 'Шахта', symbol: 'MIN', color: '#5d6d7e', texture: 'mine',
         cost: { money: 2500, wood: 20, stone: 50 },
-        production: { metal: 5 }, consumption: { energy: 12, fuel: 1 },
+        production: { metal: 5 }, consumption: { fuel: 1 },
         workers: 6, populationCapacity: 0, maxDurability: 100,
         wearPerTurn: 0.85, allowedTerrain: ['ore_deposit', 'mountain'],
-        description: 'Добывает металл (+5/ход). Требует энергию и топливо. Только в горах или руднике.'
+        description: 'Добывает металл (+5/ход). Потребляет топливо. Только в горах или руднике.'
     },
     power_plant: {
         name: 'Электростанция', symbol: 'PWR', color: '#f39c12', texture: 'power_plant',
@@ -124,21 +124,12 @@ const BUILDING_DEFS = {
         storageBonus: { wood: 200, stone: 200, metal: 150, fuel: 100, food: 200 },
         description: 'Увеличивает лимиты хранения всех ресурсов.'
     },
-    road: {
-        name: 'Дорога', symbol: 'RD', color: '#5d6d7e',
-        cost: { money: 60, stone: 2 },
-        production: {}, consumption: {},
-        workers: 0, populationCapacity: 0, maxDurability: 100,
-        wearPerTurn: 0.06, allowedTerrain: ['plain', 'forest', 'mountain', 'ore_deposit'],
-        logisticsBonus: 0.02,
-        description: 'Ускоряет логистику (+2% к производству). Эффект суммируется.'
-    },
     fuel_depot: {
-        name: 'Нефтяная вышка', symbol: 'OIL', color: '#1c2833', texture: 'oil_derrick',
+        name: 'Нефтяная скважина', symbol: 'OIL', color: '#1c2833', texture: 'oil_derrick',
         cost: { money: 1400, stone: 20 },
-        production: { fuel: 3 }, consumption: {},
+        production: { fuel: 5 }, consumption: {},
         workers: 2, populationCapacity: 0, maxDurability: 100,
-        wearPerTurn: 0.45, allowedTerrain: ['plain', 'mountain', 'ore_deposit'],
-        description: 'Добывает топливо (+3/ход) для электростанций и шахт.'
+        wearPerTurn: 0.45, allowedTerrain: ['oil_field'],
+        description: 'Добывает топливо (+5/ход). Строить только на нефтяном месторождении.'
     }
 };
