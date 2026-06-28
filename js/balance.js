@@ -16,6 +16,13 @@ const SALARY_PER_WORKER        = 10;     // зарплата за одного �
 const YEARLY_MAINTENANCE_RATE  = 0.02;   // % стоимости здания платится ежегодно за обслуживание
 const REPAIR_COST_PER_POINT    = 5;      // стоимость ремонта за 1 пункт прочности
 
+// ── Дань Королю ──────────────────────────────────────────────────────────────
+const TRIBUTE_BASE   = 300;   // дань в первый год (₽)
+const TRIBUTE_GROWTH = 1.30;  // коэффициент роста (+30% каждый год)
+function calcTribute(year) {
+    return Math.floor(TRIBUTE_BASE * Math.pow(TRIBUTE_GROWTH, year - 1));
+}
+
 // ── Начальные ресурсы ────────────────────────────────────────────────────────
 const STARTING_RESOURCES = {
     money: 8000, energy: 0, population: 50,

@@ -168,7 +168,7 @@ window.addEventListener('DOMContentLoaded', () => {
             text: 'Добро пожаловать! Постройте Администрацию, чтобы начать развитие колонии.' });
     }
 
-    window._startNew = startNew;
+    window._startNew = () => { startNew(); ui.showWelcome(); };
     window._loadSave = () => {
         const r = engine.load();
         if (r.success) {
@@ -193,10 +193,11 @@ window.addEventListener('DOMContentLoaded', () => {
             `<p>Найдено сохранение. Загрузить?</p>
             <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
                 <button onclick="window._loadSave()">📂 Загрузить</button>
-                <button onclick="window._startNew();window.UI.closeModal()">🗺 Новая игра</button>
+                <button onclick="window._startNew()">🗺 Новая игра</button>
             </div>`, true);
     } else {
         startNew();
+        ui.showWelcome();
     }
 
     // ── Render loop ───────────────────────────────────────────────────────

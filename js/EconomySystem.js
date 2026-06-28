@@ -154,6 +154,19 @@ class EconomySystem {
         if (maint > 0)
             events.push({ type: 'info', text: `🔧 Ежегодное обслуживание: -${maint}₽` });
 
+        // ── Дань Королю ──────────────────────────────────────────────────────
+        const tYear   = state.tributeYear || 1;
+        const tribute = calcTribute(tYear);
+        state.resources.money -= tribute;
+        state.tributeYear = tYear + 1;
+        if (state.resources.money < 0) {
+            events.push({ type: 'danger',
+                text: `👑 Дань Королю: −${tribute}₽ — КАЗНА ПУСТА! Долг перед Короной растёт.` });
+        } else {
+            events.push({ type: 'info',
+                text: `👑 Дань Королю уплачена: −${tribute}₽. Следующий год: −${calcTribute(tYear + 1)}₽` });
+        }
+
         this.recalcLimits(state);
         return events;
     }
@@ -280,6 +293,9 @@ class EconomySystem {
 
         // Salaries
         deltas.money -= wEmployed * SALARY_PER_WORKER;
+
+        // Tribute — amortised per turn (annual / 12)
+        deltas.money -= Math.floor(calcTribute(state.tributeYear || 1) / 12);
 
         // Active bank loan repayments
         if (state.bank?.loans) {

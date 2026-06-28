@@ -24,6 +24,7 @@ class GameEngine {
             buildings: [],
             market:   { auto: {} },
             bank:     { loans: [], deposits: [], nextId: 1 },
+            tributeYear: 1,
             startPos,
             gameOver: false, victory: false
         };
@@ -140,10 +141,11 @@ class GameEngine {
         if (!r.success) return r;
         this.state = r.data.state;
         this.bldSys.nextId = r.data.nextId || 1;
-        // Migrate saves that predate market / deltas / bank
+        // Migrate saves that predate market / deltas / bank / tribute
         if (!this.state.market)         this.state.market = { auto: {} };
         if (!this.state.resourceDeltas) this.state.resourceDeltas = {};
         if (!this.state.bank)           this.state.bank = { loans: [], deposits: [], nextId: 1 };
+        if (!this.state.tributeYear)    this.state.tributeYear = (this.state.year || 1) + 1;
         this.running = true;
         return { success: true };
     }

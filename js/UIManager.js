@@ -271,6 +271,58 @@ class UIManager {
         this._el('hud-date').textContent  = `Год ${state.year} · ${mo} · Ход ${state.turn}`;
         this._el('hud-pop').textContent   = `👥 ${state.resources.population}`;
         this._el('hud-money').textContent = `💰 ${Math.floor(state.resources.money).toLocaleString('ru')}₽`;
+
+        const tEl = this._el('hud-tribute');
+        if (tEl) {
+            const tYear   = state.tributeYear || 1;
+            const tAmount = calcTribute(tYear);
+            const tLeft   = tYear * 12 - state.turn;
+            tEl.textContent = `👑 ${tAmount.toLocaleString('ru')}₽ · ${tLeft} ходов`;
+            tEl.className   = 'hud-item hud-tribute' + (tLeft <= 3 ? ' urgent' : '');
+        }
+    }
+
+    showWelcome() {
+        const body = `
+        <div style="background:linear-gradient(160deg,#1a1408,#221a08);border:1px solid #7a5c10;border-radius:8px;padding:22px 24px;position:relative">
+            <div style="text-align:center;color:#c9a227;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:6px">⚜ Королевский Указ ⚜</div>
+            <div style="text-align:center;color:#7a6535;font-size:10px;font-style:italic;margin-bottom:18px;letter-spacing:1px">Год от основания Королевства 1043-й</div>
+
+            <p style="color:#e8d5a3;line-height:1.8;margin-bottom:12px">
+                Слушайте, <b style="color:#c9a227">благородный лорд</b>!
+            </p>
+            <p style="color:#cdc09a;line-height:1.8;margin-bottom:12px">
+                Именем Его Величества повелеваем вам отправиться на сей остров и основать там
+                процветающую колонию во славу Короны. На вас возложена особая миссия — развить
+                сильную экономику и усмирить местных туземцев, установив порядок и власть Короля.
+            </p>
+
+            <div style="background:rgba(0,0,0,.35);border-left:3px solid #7a5c10;border-radius:0 4px 4px 0;padding:12px 16px;margin:16px 0">
+                <div style="color:#c9a227;font-size:12px;font-weight:700;margin-bottom:10px">Ваши обязанности перед Короной:</div>
+                <div style="color:#c8b88a;font-size:12px;line-height:2">
+                    🏗&nbsp; Развить колонию и приумножить население до <b style="color:#e8d5a3">10 000</b> душ<br>
+                    ⚔&nbsp; Усмирить туземцев и установить порядок на острове<br>
+                    👑&nbsp; Ежегодно выплачивать дань Короне — <b style="color:#e8d5a3">300₽</b> в первый год, более в каждый следующий
+                </div>
+            </div>
+
+            <p style="color:#c9603c;font-style:italic;line-height:1.8;margin-bottom:18px">
+                ⚠ Знайте — невыплата подати в срок будет расценена как государственная измена
+                и повлечёт суровое наказание!
+            </p>
+
+            <div style="border-top:1px solid rgba(122,92,16,.5);padding-top:14px;text-align:right;color:#7a6535;font-size:11px;font-style:italic;line-height:1.7">
+                — <b style="color:#a88030">Его Величество, Король Эдвард IV</b><br>
+                <span style="font-size:10px">Верховный владыка Острова и Покровитель Колоний</span>
+            </div>
+
+            <button style="width:100%;margin-top:18px;background:linear-gradient(135deg,#7a5c10,#c9a227);border-color:#c9a227;color:#1a1408;font-weight:700;font-size:13px;padding:10px 0;letter-spacing:.5px"
+                onclick="window.UI.closeModal()">
+                ⚔ Принять задание и отправиться на остров
+            </button>
+        </div>`;
+        this.showModal('', body, false, {});
+        this._el('modal-title').innerHTML = '';
     }
 
     // ── Tile info modal (shown on building click) ─────────────────────────
