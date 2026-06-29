@@ -272,6 +272,12 @@ class UIManager {
         this._el('hud-pop').textContent   = `👥 ${state.resources.population}`;
         this._el('hud-money').textContent = `💰 ${Math.floor(state.resources.money).toLocaleString('ru')}₽`;
 
+        const titleEl = this._el('game-title');
+        if (titleEl && state.colonyName) {
+            titleEl.textContent = `🏝 ${state.colonyName}`;
+            titleEl.title = `Лорд ${state.lordName || ''}`;
+        }
+
         const tEl = this._el('hud-tribute');
         if (tEl) {
             const tYear   = state.tributeYear || 1;
@@ -317,12 +323,52 @@ class UIManager {
             </div>
 
             <button style="width:100%;margin-top:18px;background:linear-gradient(135deg,#7a5c10,#c9a227);border-color:#c9a227;color:#1a1408;font-weight:700;font-size:13px;padding:10px 0;letter-spacing:.5px"
-                onclick="window.UI.closeModal()">
+                onclick="window.UI.showNameInput()">
                 ⚔ Принять задание и отправиться на остров
             </button>
         </div>`;
         this.showModal('', body, false, {});
         this._el('modal-title').innerHTML = '';
+    }
+
+    showNameInput() {
+        const body = `
+        <div style="text-align:center;margin-bottom:20px">
+            <div style="font-size:36px;margin-bottom:8px">🏝</div>
+            <p style="color:var(--dim);font-size:13px;line-height:1.7">
+                Задание принято! Назовите колонию и укажите ваш лорд-титул —<br>они войдут в историю.
+            </p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px">
+            <div>
+                <label style="display:block;font-size:11px;color:#c9a227;margin-bottom:6px;letter-spacing:1px;font-weight:700">НАЗВАНИЕ КОЛОНИИ</label>
+                <input id="ni-colony" type="text" value="Колония" maxlength="32"
+                    style="width:100%;padding:10px 12px;background:rgba(0,0,0,.4);border:1px solid #4a3a10;border-radius:6px;color:#e8d5a3;font-size:14px;box-sizing:border-box"
+                    onkeydown="if(event.key==='Enter')window.UI._nameInputSubmit()">
+            </div>
+            <div>
+                <label style="display:block;font-size:11px;color:#c9a227;margin-bottom:6px;letter-spacing:1px;font-weight:700">ВАШ ЛОРД-ТИТУЛ</label>
+                <input id="ni-lord" type="text" value="Лорд" maxlength="32"
+                    style="width:100%;padding:10px 12px;background:rgba(0,0,0,.4);border:1px solid #4a3a10;border-radius:6px;color:#e8d5a3;font-size:14px;box-sizing:border-box"
+                    onkeydown="if(event.key==='Enter')window.UI._nameInputSubmit()">
+            </div>
+        </div>
+        <button style="width:100%;padding:12px;font-size:14px;font-weight:700;background:linear-gradient(135deg,#2d4a2d,#3fb950);border-color:#3fb950;color:#0d1117;letter-spacing:.5px"
+            onclick="window.UI._nameInputSubmit()">
+            ⚔ Отправиться на остров!
+        </button>`;
+        this.showModal('⚜ Основание колонии', body, false, {});
+        setTimeout(() => {
+            const inp = document.getElementById('ni-colony');
+            if (inp) { inp.focus(); inp.select(); }
+        }, 80);
+    }
+
+    _nameInputSubmit() {
+        const colony = (document.getElementById('ni-colony')?.value || '').trim() || 'Колония';
+        const lord   = (document.getElementById('ni-lord')?.value   || '').trim() || 'Лорд';
+        if (window._g?.setColonyInfo) window._g.setColonyInfo(colony, lord);
+        this.closeModal();
     }
 
     // ── Tile info modal (shown on building click) ─────────────────────────
@@ -568,6 +614,7 @@ class UIManager {
         const res    = state.resources;
         const lim    = state.resourceLimits;
         const d      = state.resourceDeltas || {};
+        const hist   = state.history || [];
         const active = state.buildings.filter(b => b.active).length;
         const broken = state.buildings.length - active;
         const wTotal    = Math.floor(res.population * WORKER_RATIO);
@@ -582,27 +629,106 @@ class UIManager {
             const sign = v > 0 ? '+' : '';
             return `<td style="${cls};font-weight:600">${sign}${v}${unit}</td>`;
         };
+        const ch = (pts, color) => `<div class="stat-chart-wrap">${this._svgChart(pts, color)}</div>`;
 
-        this.showModal('📊 Статистика колонии', `
+        const summaryPane = `
             <table class="stat-tbl">
                 <thead><tr><th>Показатель</th><th>Значение</th><th>За ход</th></tr></thead>
                 <tbody>
-                    <tr><td>Ход</td><td>${state.turn}</td><td>—</td></tr>
-                    <tr><td>Год / Месяц</td><td>${state.year} / ${MONTHS[(state.month - 1) % 12]}</td><td>—</td></tr>
-                    <tr><td>Население</td><td>${res.population}${housingCap ? ' / ' + housingCap : ''}</td>${dCell('population', ' чел')}</tr>
+                    <tr><td>Колония</td><td colspan="2"><b>${state.colonyName||'Колония'}</b> · Лорд ${state.lordName||'—'}</td></tr>
+                    <tr><td>Ход / Год</td><td>${state.turn} · Год ${state.year}</td><td>—</td></tr>
+                    <tr><td>Население</td><td>${res.population}${housingCap?' / '+housingCap:''}</td>${dCell('population',' чел')}</tr>
                     <tr><td>Рабочие</td><td>${wEmployed} / ${wTotal}</td><td>—</td></tr>
-                    <tr><td>Деньги</td><td>${Math.floor(res.money).toLocaleString('ru')}₽</td>${dCell('money', '₽')}</tr>
-                    <tr><td>Еда</td><td>${Math.floor(res.food || 0)} / ${lim.food || 200}</td>${dCell('food')}</tr>
+                    <tr><td>Деньги</td><td>${Math.floor(res.money).toLocaleString('ru')}₽</td>${dCell('money','₽')}</tr>
+                    <tr><td>Еда</td><td>${Math.floor(res.food||0)} / ${lim.food||200}</td>${dCell('food')}</tr>
                     <tr><td>Дерево</td><td>${res.wood} / ${lim.wood}</td>${dCell('wood')}</tr>
                     <tr><td>Камень</td><td>${res.stone} / ${lim.stone}</td>${dCell('stone')}</tr>
                     <tr><td>Металл</td><td>${res.metal} / ${lim.metal}</td>${dCell('metal')}</tr>
                     <tr><td>Топливо</td><td>${res.fuel} / ${lim.fuel}</td>${dCell('fuel')}</tr>
-                    <tr><td>Энергия</td><td>${res.energy || 0} кВт</td>${dCell('energy', ' кВт')}</tr>
+                    <tr><td>Энергия</td><td>${res.energy||0} кВт</td>${dCell('energy',' кВт')}</tr>
                     <tr><td>Зданий</td><td>${state.buildings.length} (раб: ${active}, сломано: ${broken})</td><td>—</td></tr>
                 </tbody>
             </table>
-            <p style="margin-top:10px;font-size:11px;color:#888">До победы: ${Math.max(0, 10000 - res.population)} жит.</p>
-        `);
+            <p style="margin-top:10px;font-size:11px;color:#888">До победы: ${Math.max(0,10000-res.population)} жит.</p>`;
+
+        const moneyPane = `
+            <div class="stat-chart-block"><div class="stat-chart-label">💰 Деньги (₽)</div>
+            ${ch(hist.map(h=>h.$),'#58a6ff')}</div>`;
+
+        const popPane = `
+            <div class="stat-chart-block"><div class="stat-chart-label">👥 Население</div>
+            ${ch(hist.map(h=>h.p),'#3fb950')}</div>`;
+
+        const resPane = `
+            <div class="stat-chart-block"><div class="stat-chart-label">🌾 Еда</div>${ch(hist.map(h=>h.f),'#56d364')}</div>
+            <div class="stat-chart-block"><div class="stat-chart-label">🌲 Дерево</div>${ch(hist.map(h=>h.w),'#8b5cf6')}</div>
+            <div class="stat-chart-block"><div class="stat-chart-label">🪨 Камень</div>${ch(hist.map(h=>h.s),'#94a3b8')}</div>
+            <div class="stat-chart-block"><div class="stat-chart-label">⚙ Металл</div>${ch(hist.map(h=>h.me),'#f97316')}</div>
+            <div class="stat-chart-block"><div class="stat-chart-label">🛢 Топливо</div>${ch(hist.map(h=>h.fu),'#ef4444')}</div>`;
+
+        const bldPane = `
+            <div class="stat-chart-block"><div class="stat-chart-label">🏗 Количество зданий</div>
+            ${ch(hist.map(h=>h.b),'#c9a227')}</div>`;
+
+        const body = `
+            <div class="stat-tabs">
+                <button class="stat-tab active" onclick="window._g.statTab('summary',this)">Сводка</button>
+                <button class="stat-tab" onclick="window._g.statTab('money',this)">💰 Деньги</button>
+                <button class="stat-tab" onclick="window._g.statTab('pop',this)">👥 Население</button>
+                <button class="stat-tab" onclick="window._g.statTab('res',this)">📦 Ресурсы</button>
+                <button class="stat-tab" onclick="window._g.statTab('bld',this)">🏗 Постройки</button>
+            </div>
+            <div id="stat-pane-summary" class="stat-pane">${summaryPane}</div>
+            <div id="stat-pane-money"   class="stat-pane" style="display:none">${moneyPane}</div>
+            <div id="stat-pane-pop"     class="stat-pane" style="display:none">${popPane}</div>
+            <div id="stat-pane-res"     class="stat-pane" style="display:none">${resPane}</div>
+            <div id="stat-pane-bld"     class="stat-pane" style="display:none">${bldPane}</div>`;
+
+        this.showModal('📊 Статистика колонии', body, false, { wide: true });
+    }
+
+    _svgChart(data, color) {
+        if (!data || data.length < 2)
+            return '<p style="text-align:center;color:var(--dim);padding:22px 0;font-size:12px">Данных пока нет — сыграйте несколько ходов</p>';
+
+        const w = 480, h = 130;
+        const pl = 46, pr = 8, pt = 8, pb = 20;
+        const cw = w - pl - pr, ch = h - pt - pb;
+        const mn = Math.min(...data), mx = Math.max(...data);
+        const rng = mx - mn || 1;
+        const X = i => (pl + (i / (data.length - 1)) * cw).toFixed(1);
+        const Y = v => (pt + ch - ((v - mn) / rng) * ch).toFixed(1);
+        const fmtN = v => Math.abs(v) >= 10000 ? (v/1000).toFixed(0)+'k' : Math.abs(v) >= 1000 ? (v/1000).toFixed(1)+'k' : Math.round(v).toString();
+        const gid = 'g' + color.replace('#', '');
+
+        const line = data.map((v, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(v)}`).join('');
+        const area = `${line} L${X(data.length-1)} ${pt+ch} L${pl} ${pt+ch} Z`;
+
+        const grid = [0, 0.25, 0.5, 0.75, 1].map(t => {
+            const v = mn + rng * t, y = Y(v);
+            return `<line x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}" stroke="rgba(255,255,255,.07)"/>
+                    <text x="${pl-3}" y="${parseFloat(y)+3.5}" fill="#555" font-size="8" text-anchor="end">${fmtN(v)}</text>`;
+        }).join('');
+
+        const step = Math.max(1, Math.ceil(data.length / 8));
+        const dots = data.map((v, i) =>
+            (i % step === 0 || i === data.length - 1)
+                ? `<circle cx="${X(i)}" cy="${Y(v)}" r="2.5" fill="${color}"/>`
+                : ''
+        ).join('');
+
+        return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:${h}px;display:block;overflow:visible">
+            <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${color}" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="${color}" stop-opacity="0.01"/>
+            </linearGradient></defs>
+            ${grid}
+            <path d="${area}" fill="url(#${gid})"/>
+            <path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+            ${dots}
+            <text x="${pl}" y="${h-2}" fill="#444" font-size="8">Ход 1</text>
+            <text x="${w-pr}" y="${h-2}" fill="#444" font-size="8" text-anchor="end">Ход ${data.length}</text>
+        </svg>`;
     }
 
     // ── Event log ─────────────────────────────────────────────────────────
@@ -652,19 +778,25 @@ class UIManager {
         this._el('modal-overlay').style.display = 'none';
     }
 
-    showGameOver(reason) {
+    showGameOver(reason, state) {
+        if (state && window._saveLeaderboard) window._saveLeaderboard(state);
+        const colony = state?.colonyName || 'Колония';
+        const lord   = state?.lordName   || 'Лорд';
         this.showModal('💀 Колония погибла', `
-            <p style="margin-bottom:12px">${reason}</p>
-            <p style="color:#888;font-size:12px">Остров опустел…</p>
-            <button style="margin-top:16px;width:100%" onclick="location.reload()">🔄 Новая игра</button>
+            <p style="margin-bottom:8px">${reason}</p>
+            <p style="color:#888;font-size:12px">Остров опустел… Лорд ${lord} покидает ${colony}.</p>
+            <button style="margin-top:16px;width:100%" onclick="location.reload()">🔄 В главное меню</button>
         `, true);
     }
 
-    showVictory(turns) {
+    showVictory(turns, state) {
+        if (state && window._saveLeaderboard) window._saveLeaderboard(state);
+        const colony = state?.colonyName || 'Колония';
+        const lord   = state?.lordName   || 'Лорд';
         this.showModal('🏆 Победа!', `
-            <p>Население достигло <b>10 000</b> человек!</p>
-            <p style="color:#888;margin-top:8px">Прошло ходов: ${turns}</p>
-            <button style="margin-top:16px;width:100%" onclick="location.reload()">Играть снова</button>
+            <p>Население <b>${colony}</b> достигло <b>10 000</b> человек!</p>
+            <p style="color:#888;margin-top:6px">Лорд ${lord} вошёл в историю. Прошло ходов: ${turns}</p>
+            <button style="margin-top:16px;width:100%" onclick="location.reload()">🔄 В главное меню</button>
         `, true);
     }
 

@@ -15,15 +15,15 @@
         <span id="hud-date" class="hud-item">Год 1 · Январь · Ход 0</span>
         <span id="hud-pop"   class="hud-item hud-accent">👥 50</span>
         <span id="hud-money" class="hud-item hud-accent">💰 8 000₽</span>
-        <span id="hud-tribute" class="hud-item hud-tribute">👑 300₽ · 12 ходов</span>
+        <span id="hud-tribute" class="hud-item hud-tribute hide-mobile">👑 300₽ · 12 ходов</span>
         <div class="topbar-right">
-            <button id="btn-build"     class="tb-btn">🏗 Строить</button>
-            <button id="btn-market"    class="tb-btn hide-mobile">🏪 Рынок</button>
-            <button id="btn-bank"      class="tb-btn hide-mobile">🏦 Банк</button>
-            <button id="btn-stats"     class="tb-btn hide-mobile">📊 Статистика</button>
-            <button id="btn-save"      class="tb-btn hide-mobile">💾 Сохранить</button>
-            <button id="btn-load"      class="tb-btn hide-mobile">📂 Открыть</button>
-            <button id="btn-next-turn" class="tb-btn primary">▶ Ход <span class="kbd">N</span></button>
+            <button id="btn-build"     class="tb-btn hide-mobile">🏗 <span class="tb-lbl">Строить</span></button>
+            <button id="btn-market"    class="tb-btn hide-mobile">🏪 <span class="tb-lbl">Рынок</span></button>
+            <button id="btn-bank"      class="tb-btn hide-mobile">🏦 <span class="tb-lbl">Банк</span></button>
+            <button id="btn-stats"     class="tb-btn hide-mobile">📊 <span class="tb-lbl">Статистика</span></button>
+            <button id="btn-save"      class="tb-btn hide-mobile">💾 <span class="tb-lbl">Сохранить</span></button>
+            <button id="btn-load"      class="tb-btn hide-mobile">📂 <span class="tb-lbl">Открыть</span></button>
+            <button id="btn-next-turn" class="tb-btn primary">▶ <span class="tb-lbl">Ход</span> <span class="kbd">N</span></button>
         </div>
     </div>
 
@@ -97,6 +97,32 @@
             <button id="modal-close">✕</button>
         </div>
         <div id="modal-body"></div>
+    </div>
+</div>
+
+<!-- ── Главное меню ── -->
+<div id="main-menu">
+    <div class="mm-particles" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="mm-center">
+        <div class="mm-logo">
+            <div class="mm-emblem">⚜</div>
+            <h1 class="mm-title">КОЛОНИЯ</h1>
+            <p class="mm-sub">Колониальная стратегия</p>
+        </div>
+        <div class="mm-actions" id="mm-actions">
+            <button class="mm-btn mm-btn-primary" onclick="window._mmNew()">⚔ &nbsp;Новая игра</button>
+            <button class="mm-btn" id="mm-load-btn" onclick="window._mmLoad()">📂 &nbsp;Загрузить игру</button>
+            <button class="mm-btn" onclick="window._mmScores()">🏆 &nbsp;Доска рекордов</button>
+        </div>
+        <div class="mm-scores-panel" id="mm-scores-panel" style="display:none">
+            <div class="mm-scores-title">🏆 Доска рекордов</div>
+            <div id="mm-scores-list" class="mm-scores-list"></div>
+            <button class="mm-btn" style="margin-top:16px;width:260px" onclick="window._mmBack()">← Назад</button>
+        </div>
+        <div class="mm-footer">v0.1 · Island Colony Strategy</div>
     </div>
 </div>
 

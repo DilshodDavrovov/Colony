@@ -8,6 +8,93 @@ window.addEventListener('DOMContentLoaded', () => {
     );
     const ui = new UIManager();
 
+    window.UI  = ui;
+    window.game = { ui };
+
+    // ── Leaderboard ───────────────────────────────────────────────────────
+    window._saveLeaderboard = (state) => {
+        try {
+            const board = JSON.parse(localStorage.getItem('colony_leaderboard') || '[]');
+            board.unshift({
+                colony:  state.colonyName || 'Колония',
+                lord:    state.lordName   || 'Лорд',
+                pop:     state.resources.population,
+                year:    state.year,
+                turn:    state.turn,
+                victory: !!state.victory,
+                date:    new Date().toLocaleDateString('ru')
+            });
+            if (board.length > 20) board.length = 20;
+            localStorage.setItem('colony_leaderboard', JSON.stringify(board));
+        } catch (_) {}
+    };
+
+    function getLeaderboard() {
+        try { return JSON.parse(localStorage.getItem('colony_leaderboard') || '[]'); }
+        catch (_) { return []; }
+    }
+
+    // ── Main menu ─────────────────────────────────────────────────────────
+    function hideMainMenu() {
+        const mm = document.getElementById('main-menu');
+        if (!mm) return;
+        mm.classList.add('mm-hiding');
+        setTimeout(() => { mm.style.display = 'none'; }, 460);
+    }
+
+    window._mmNew = () => {
+        hideMainMenu();
+        startNew();
+        ui.showWelcome();
+    };
+
+    window._mmLoad = () => {
+        const r = engine.load();
+        if (!r.success) { alert('Нет сохранения для загрузки.'); return; }
+        hideMainMenu();
+        renderer.centerOn(engine.state.startPos.x, engine.state.startPos.y);
+        renderer.invalidateMinimap();
+        fullRefresh();
+        ui.log(tag({ type: 'success', text: '📂 Игра загружена.' }));
+    };
+
+    window._mmScores = () => {
+        const board = getLeaderboard();
+        const listEl = document.getElementById('mm-scores-list');
+        if (!listEl) return;
+
+        if (board.length === 0) {
+            listEl.innerHTML = '<div class="mm-scores-empty">Рекордов пока нет. Сыграйте первую партию!</div>';
+        } else {
+            listEl.innerHTML = `<table>
+                <thead><tr>
+                    <th>#</th><th>Колония</th><th>Лорд</th>
+                    <th>Население</th><th>Год</th><th>Дата</th>
+                </tr></thead>
+                <tbody>${board.map((e, i) => `<tr class="${e.victory ? 'victory' : ''}">
+                    <td>${i + 1}</td>
+                    <td>${e.colony}${e.victory ? ' 🏆' : ''}</td>
+                    <td>${e.lord}</td>
+                    <td>${(e.pop || 0).toLocaleString('ru')}</td>
+                    <td>${e.year || '?'}</td>
+                    <td>${e.date || ''}</td>
+                </tr>`).join('')}</tbody>
+            </table>`;
+        }
+        document.getElementById('mm-actions').style.display     = 'none';
+        document.getElementById('mm-scores-panel').style.display = '';
+    };
+
+    window._mmBack = () => {
+        document.getElementById('mm-actions').style.display     = '';
+        document.getElementById('mm-scores-panel').style.display = 'none';
+    };
+
+    // Disable Load button if no save exists
+    const loadBtn = document.getElementById('mm-load-btn');
+    if (loadBtn && !engine.hasSave()) loadBtn.disabled = true;
+
+    // ── Helpers ───────────────────────────────────────────────────────────
     function tag(ev) {
         if (!ev.year)  ev.year  = engine.state?.year  || 1;
         if (!ev.month) ev.month = MONTHS[(engine.state?.month - 1) % 12] || '?';
@@ -22,6 +109,31 @@ window.addEventListener('DOMContentLoaded', () => {
         ui.updateTopBar(s);
         renderer.invalidateMinimap();
     }
+
+    function startNew() {
+        const sp = engine.newGame();
+        renderer.zoom = 1.8;
+        renderer.centerOn(sp.x, sp.y);
+        fullRefresh();
+        ui.log({ type: 'success', year: 1, month: 'Январь',
+            text: 'Добро пожаловать! Постройте Администрацию, чтобы начать развитие колонии.' });
+    }
+
+    window._startNew = () => { startNew(); ui.showWelcome(); };
+    window._loadSave = () => {
+        const r = engine.load();
+        if (r.success) {
+            renderer.centerOn(engine.state.startPos.x, engine.state.startPos.y);
+            fullRefresh();
+            ui.closeModal();
+            ui.log(tag({ type: 'success', text: 'Сохранение загружено.' }));
+        }
+    };
+
+    window._closeBuild = () => {
+        renderer.cancelBuild();
+        ui.cancelBuild();
+    };
 
     // ── Global action handlers ────────────────────────────────────────────
     window._g = {
@@ -93,7 +205,21 @@ window.addEventListener('DOMContentLoaded', () => {
             } else {
                 ui.showToast(r.reason, 'danger');
             }
-        }
+        },
+        setColonyInfo(colony, lord) {
+            if (!engine.state) return;
+            engine.state.colonyName = colony;
+            engine.state.lordName   = lord;
+            fullRefresh();
+        },
+        statTab(name, btn) {
+            document.querySelectorAll('.stat-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.stat-pane').forEach(p => { p.style.display = 'none'; });
+            const pane = document.getElementById('stat-pane-' + name);
+            if (pane) pane.style.display = '';
+        },
+        selectBuild: type => ui.selectBuild(type)
     };
 
     // ── Wire UI callbacks ─────────────────────────────────────────────────
@@ -105,9 +231,9 @@ window.addEventListener('DOMContentLoaded', () => {
             const reason = engine.state.resources.population <= 0
                 ? 'Всё население погибло от голода или нехватки жилья.'
                 : 'Казна колонии полностью истощена.';
-            ui.showGameOver(reason);
+            ui.showGameOver(reason, engine.state);
         }
-        if (engine.state.victory) ui.showVictory(engine.state.turn);
+        if (engine.state.victory) ui.showVictory(engine.state.turn, engine.state);
         if (res.salary !== undefined) {
             ui.log(tag({ type: 'info',
                 text: `Ход ${engine.state.turn}: зарплаты -${res.salary}₽` }));
@@ -157,48 +283,6 @@ window.addEventListener('DOMContentLoaded', () => {
         const info = engine.tileInfo(x, y);
         if (info) ui.updateTileInfo(info.tile, info.building);
     };
-
-    // ── Start / Load ──────────────────────────────────────────────────────
-    function startNew() {
-        const sp = engine.newGame();
-        renderer.zoom = 1.8;
-        renderer.centerOn(sp.x, sp.y);
-        fullRefresh();
-        ui.log({ type: 'success', year: 1, month: 'Январь',
-            text: 'Добро пожаловать! Постройте Администрацию, чтобы начать развитие колонии.' });
-    }
-
-    window._startNew = () => { startNew(); ui.showWelcome(); };
-    window._loadSave = () => {
-        const r = engine.load();
-        if (r.success) {
-            renderer.centerOn(engine.state.startPos.x, engine.state.startPos.y);
-            fullRefresh();
-            ui.closeModal();
-            ui.log(tag({ type: 'success', text: 'Сохранение загружено.' }));
-        }
-    };
-
-    window.game = { ui };
-    window.UI   = ui;
-    window._closeBuild = () => {
-        renderer.cancelBuild();
-        ui.cancelBuild();
-    };
-    window._g.selectBuild = type => ui.selectBuild(type);
-
-    if (engine.hasSave()) {
-        startNew();
-        ui.showModal('Продолжить игру?',
-            `<p>Найдено сохранение. Загрузить?</p>
-            <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-                <button onclick="window._loadSave()">📂 Загрузить</button>
-                <button onclick="window._startNew()">🗺 Новая игра</button>
-            </div>`, true);
-    } else {
-        startNew();
-        ui.showWelcome();
-    }
 
     // ── Render loop ───────────────────────────────────────────────────────
     function loop() {

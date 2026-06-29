@@ -25,6 +25,9 @@ class GameEngine {
             market:   { auto: {} },
             bank:     { loans: [], deposits: [], nextId: 1 },
             tributeYear: 1,
+            colonyName: 'Колония',
+            lordName:   'Лорд',
+            history:    [],
             startPos,
             gameOver: false, victory: false
         };
@@ -75,6 +78,21 @@ class GameEngine {
             events.push({ type: 'success', year: this.state.year, month: mo,
                 text: 'ПОБЕДА! Население достигло 10 000 человек!' });
         }
+
+        // History snapshot (keep last 120 turns)
+        if (!this.state.history) this.state.history = [];
+        this.state.history.push({
+            t:  this.state.turn,
+            $:  Math.floor(this.state.resources.money),
+            p:  this.state.resources.population,
+            f:  Math.floor(this.state.resources.food  || 0),
+            w:  Math.floor(this.state.resources.wood  || 0),
+            s:  Math.floor(this.state.resources.stone || 0),
+            me: Math.floor(this.state.resources.metal || 0),
+            fu: Math.floor(this.state.resources.fuel  || 0),
+            b:  this.state.buildings.length
+        });
+        if (this.state.history.length > 120) this.state.history.shift();
 
         return { events, ...econStats };
     }
@@ -146,6 +164,9 @@ class GameEngine {
         if (!this.state.resourceDeltas) this.state.resourceDeltas = {};
         if (!this.state.bank)           this.state.bank = { loans: [], deposits: [], nextId: 1 };
         if (!this.state.tributeYear)    this.state.tributeYear = (this.state.year || 1) + 1;
+        if (!this.state.history)        this.state.history = [];
+        if (!this.state.colonyName)     this.state.colonyName = 'Колония';
+        if (!this.state.lordName)       this.state.lordName = 'Лорд';
         this.running = true;
         return { success: true };
     }
