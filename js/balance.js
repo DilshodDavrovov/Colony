@@ -18,7 +18,7 @@ const REPAIR_COST_PER_POINT    = 5;      // стоимость ремонта з
 
 // ── Дань Королю ──────────────────────────────────────────────────────────────
 const TRIBUTE_BASE   = 300;   // дань в первый год (₽)
-const TRIBUTE_GROWTH = 1.30;  // коэффициент роста (+30% каждый год)
+const TRIBUTE_GROWTH = 2;  // коэффициент роста (+100% каждый год)
 function calcTribute(year) {
     return Math.floor(TRIBUTE_BASE * Math.pow(TRIBUTE_GROWTH, year - 1));
 }
